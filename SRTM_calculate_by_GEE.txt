@@ -1,0 +1,96 @@
+var srtm = ee.Image('USGS/SRTMGL1_003');
+var pre_resolution = srtm.projection()
+print(pre_resolution)
+
+var slope = ee.Terrain.slope(srtm);
+
+
+var aspect = ee.Terrain.aspect(srtm);
+
+
+var sinImage = aspect.divide(180).multiply(Math.PI).sin();
+
+
+//var new_proj = ee.Projection('EPSG:4326', [0.05, 0,-180, 0,-0.05, 60])
+//var resolution = new_proj.nominalScale();
+
+
+// var slope= slope
+//     // Force the next reprojection to aggregate instead of resampling.
+//     .reduceResolution({
+//       reducer: ee.Reducer.mean(),
+//       maxPixels: 10000
+//     })
+//     // Request the data at the scale and projection of the MODIS image.
+//     .reproject({
+      // crs: ee.Projection(new_proj)})
+
+
+Map.addLayer(slope, {min:0, max:40}, 'slope')
+
+var generateGrid = function(xmin, ymin, xmax, ymax, dx, dy) {
+  var xx = ee.List.sequence(xmin, ee.Number(xmax).subtract(dx), dx)
+  var yy = ee.List.sequence(ymin, ee.Number(ymax).subtract(dy), dy)
+  
+  var cells = xx.map(function(x) {
+    return yy.map(function(y) {
+      var x1 = ee.Number(x)
+      var x2 = ee.Number(x).add(ee.Number(dx))
+      var y1 = ee.Number(y)
+      var y2 = ee.Number(y).add(ee.Number(dy))
+      
+      var coords = ee.List([x1, y1, x2, y2]);
+      var rect = ee.Algorithms.GeometryConstructors.Rectangle(coords);  
+      return ee.Feature(rect).set('coord', [x1.toInt(), y1.toInt(), x2.toInt(), y2.toInt()])
+      //return ee.Feature(rect).set('coord', [x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat()])
+    })
+  }).flatten();   
+
+  return ee.FeatureCollection(cells);
+}
+
+
+var dx = 1
+var dy = 1
+var xmin = 75
+//var xmax = 100
+var xmax = 80
+
+//var ymin = -60
+var ymin = 55
+var ymax = 60
+var grid = generateGrid(xmin, ymin, xmax, ymax, dx, dy)   
+
+print(grid)
+print(grid.size()) 
+
+var indexList = grid.reduceColumns(ee.Reducer.toList(), ['coord']).get('list')
+var indexList = ee.List(indexList)
+
+
+indexList.evaluate(function(indexs) {
+ for (var i=0; i < indexs.length; i++)
+ {
+  var geom = ee.Geometry.Rectangle(indexs[i])
+  var slope_clip = slope.clip(geom); //caijian
+  var inList = ee.List(indexs[i])
+  var filename = ee.String('slope_').cat(inList.join('_')).getInfo()
+  print(filename)
+  Export.image.toDrive({
+    image:slope_clip,
+    region: geom,
+    scale: 30,
+    description: filename,
+    fileNamePrefix: filename,
+    folder:'GEE_Dataset',
+    maxPixels: 1e13,
+    fileFormat: 'GeoTIFF',
+    crs:'EPSG:4326'
+   })
+ }
+
+  }) 
+
+
+
+
