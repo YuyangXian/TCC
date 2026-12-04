@@ -75,7 +75,7 @@ function Cal_TCCSDR,file_DEM
 
         area_atio=900/(cos(slope)*rugged_area)<1
 
-        TCCSDR=area_atio*SVF*shadow*COSIS/cos(SZA1)
+        TCCSDR=area_atio*shadow*COSIS/cos(SZA1)
 
         TCCSDR[where(~finite(slope_original))] = 1
         TCCSDR=TCCSDR*1000
